@@ -7,16 +7,22 @@ import deliveriesRouter from './routes/deliveries.routes.js';
 import productsRouter from './routes/products.routes.js';
 import mocksRouter from './routes/mocks.routes.js';
 
+import { errorHandler } from './middlewares/error.handler.js';
+
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Rutas
 app.use('/api/users', usersRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/deliveries', deliveriesRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/mocks', mocksRouter);
+
+// Middleware global de errores — siempre al final
+app.use(errorHandler);
 
 export default app;

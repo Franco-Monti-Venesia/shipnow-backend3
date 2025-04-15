@@ -1,12 +1,12 @@
-# ShipNow API — Módulo 3: Manejo profesional de errores
+# ShipNow API — Módulo 4: Logging y Monitoreo Básico
 
-API REST de logística con arquitectura por capas, módulo de mocking y manejo centralizado de errores.
+API REST de logística con arquitectura por capas, mocking, manejo centralizado de errores y sistema de logging profesional con Winston.
 
 ## Stack
 
 - Node.js + Express
 - MongoDB + Mongoose
-- dotenv con validación de entorno al arranque
+- Winston + winston-daily-rotate-file
 
 ## Instalación y ejecución local
 
@@ -23,92 +23,115 @@ npm run dev
 
 ---
 
-## Manejo de errores
+## Sistema de Logging
 
-### Arquitectura de errores
+### Herramienta utilizada
 
-```
-Service (detecta el error)
-    → throw Errors.userNotFound()
-        → AppError (código + mensaje + status desde el diccionario)
-            → Controller captura con try/catch → next(err)
-                → errorHandler middleware (construye la respuesta HTTP)
-```
+**Winston** — logger profesional para Node.js con soporte de niveles personalizados, múltiples transportes y rotación de archivos.
 
-### Formato de respuesta de error (uniforme en toda la API)
+### Niveles de log
 
-```json
-{
-  "status": "error",
-  "code": "USER_NOT_FOUND",
-  "message": "El usuario no fue encontrado.",
-  "details": null
-}
-```
+De menor a mayor severidad:
 
-El campo `details` puede contener información adicional cuando aplica (campo inválido, valor recibido, etc.).
+| Nivel | Uso |
+|---|---|
+| `debug` | Detalle interno de desarrollo (solo en entorno dev) |
+| `http` | Registro de cada request entrante |
+| `info` | Eventos normales: servidor iniciado, pedido creado, mock generado |
+| `warning` | Situaciones inesperadas pero controladas: recurso no encontrado, datos inválidos |
+| `error` | Errores inesperados del servidor — se guardan en archivo |
+| `fatal` | Fallas críticas: imposibilidad de conectar a MongoDB |
 
-### Diccionario de errores
+### Comportamiento según entorno
 
-Los errores están centralizados en `src/errors/error.dictionary.js`. Algunos ejemplos:
-
-| Código | Status | Cuándo ocurre |
+| Entorno | Nivel mínimo en consola | Archivos |
 |---|---|---|
-| `USER_NOT_FOUND` | 404 | Usuario inexistente por ID |
-| `USER_ALREADY_EXISTS` | 409 | Email duplicado al registrar |
-| `USER_ADMIN_FORBIDDEN` | 403 | Intento de crear rol admin |
-| `PRODUCT_NOT_FOUND` | 404 | Producto inexistente por ID |
-| `PRODUCT_INVALID_PRICE` | 400 | Precio negativo |
-| `ORDER_NOT_FOUND` | 404 | Pedido inexistente por ID |
-| `ORDER_ALREADY_DELIVERED` | 409 | Modificar pedido ya entregado |
-| `ORDER_DRIVER_FORBIDDEN` | 403 | Repartidor intenta crear pedido |
-| `DELIVERY_NOT_FOUND` | 404 | Entrega inexistente por ID |
-| `DELIVERY_INVALID_DRIVER_ROLE` | 400 | Usuario asignado no es driver |
-| `DELIVERY_ALREADY_COMPLETED` | 409 | Modificar entrega completada |
-| `MOCK_INVALID_COUNT` | 400 | count no es un número válido |
-| `MOCK_COUNT_TOO_HIGH` | 400 | count supera el límite |
-| `MOCK_DB_INSERT_FAILED` | 500 | Error al insertar en MongoDB |
+| `development` | `debug` (todos los niveles) | Sí |
+| `production` | `info` | Sí |
+
+### Dónde se guardan los archivos de logs
+
+```
+logs/
+├── error-YYYY-MM-DD.log      ← solo niveles error y fatal
+├── combined-YYYY-MM-DD.log   ← niveles info, warning, error, fatal
+├── exceptions-YYYY-MM-DD.log ← excepciones no manejadas
+└── rejections-YYYY-MM-DD.log ← promesas rechazadas sin catch
+```
+
+Los archivos rotan automáticamente por día. Los de error se conservan **14 días**, los combinados **7 días**. Los archivos viejos se comprimen en `.gz`.
+
+### Archivos ignorados por Git
+
+Los archivos generados por la aplicación no se suben al repositorio:
+
+```
+logs/*.log
+logs/*.gz
+```
+
+La carpeta `logs/` se mantiene en el repo con un `.gitkeep` para que exista al clonar.
 
 ---
 
-## Cómo probar el manejo de errores
+## Endpoint de prueba del logger
 
-### Errores en recursos
+### GET /api/logs/test
+
+Genera logs en **todos los niveles** para verificar que el sistema funciona correctamente.
 
 ```bash
-# 404 — Recurso inexistente
-curl http://localhost:3000/api/users/000000000000000000000000
-# → { "status": "error", "code": "USER_NOT_FOUND", "message": "El usuario no fue encontrado.", "details": null }
-
-# 400 — ID con formato inválido (Mongoose CastError)
-curl http://localhost:3000/api/products/id-invalido
-# → { "status": "error", "code": "INVALID_ID", "message": "El valor 'id-invalido' no es un ID válido.", "details": { "field": "_id" } }
-
-# 409 — Email duplicado
-curl -X POST http://localhost:3000/api/users \
-  -H "Content-Type: application/json" \
-  -d '{"firstName":"Test","lastName":"User","email":"ya@existe.com","password":"123456"}'
-# Segunda vez → { "status": "error", "code": "USER_ALREADY_EXISTS", ... }
+curl http://localhost:3000/api/logs/test
 ```
 
-### Errores en el módulo de mocks
+**Respuesta:**
+```json
+{
+  "status": "success",
+  "message": "Logs de prueba generados en todos los niveles",
+  "niveles": ["debug", "http", "info", "warning", "error", "fatal"],
+  "archivos": {
+    "errores":   "logs/error-YYYY-MM-DD.log    (niveles: error, fatal)",
+    "combinado": "logs/combined-YYYY-MM-DD.log (niveles: info, warning, error, fatal)"
+  },
+  "nota": "Revisá la consola y la carpeta /logs para ver los registros"
+}
+```
+
+**Output esperado en consola:**
+```
+2026-08-05 10:14:21 [debug  ] 🔍 [TEST] Nivel debug   — detalle de desarrollo
+2026-08-05 10:14:21 [http   ] 🌐 [TEST] Nivel http    — request/response HTTP
+2026-08-05 10:14:21 [info   ] ✅ [TEST] Nivel info    — evento normal del sistema
+2026-08-05 10:14:21 [warning] ⚠️  [TEST] Nivel warning — situación a revisar
+2026-08-05 10:14:21 [error  ] ❌ [TEST] Nivel error   — error que se guarda en archivo
+2026-08-05 10:14:21 [fatal  ] 💀 [TEST] Nivel fatal   — falla crítica del sistema
+```
+
+---
+
+## Cómo probar el comportamiento ante errores
 
 ```bash
-# 400 — count inválido (texto)
+# warning — recurso no encontrado
+curl http://localhost:3000/api/users/000000000000000000000000
+# → consola muestra [warning] USER_NOT_FOUND
+
+# warning — ID inválido (CastError de Mongoose)
+curl http://localhost:3000/api/products/id-invalido
+# → consola muestra [warning] CastError
+
+# warning — count inválido en mocks
 curl "http://localhost:3000/api/mocks?count=abc"
-# → { "status": "error", "code": "MOCK_INVALID_COUNT", "message": "El parámetro count debe ser un número entero positivo.", "details": { "received": "abc" } }
+# → consola muestra [warning] Mock: parámetro count inválido
 
-# 400 — count negativo
-curl "http://localhost:3000/api/mocks?count=-5"
-# → { "status": "error", "code": "MOCK_INVALID_COUNT", ... }
-
-# 400 — count demasiado alto en seed
+# warning — count demasiado alto
 curl -X POST "http://localhost:3000/api/mocks/seed?count=999"
-# → { "status": "error", "code": "MOCK_COUNT_TOO_HIGH", "message": "El parámetro count supera el límite permitido.", "details": { "max": 50 } }
+# → consola muestra [warning] Mock: count supera el límite
 
-# 400 — count cero
-curl -X POST "http://localhost:3000/api/mocks/seed/users?count=0"
-# → { "status": "error", "code": "MOCK_INVALID_COUNT", ... }
+# warning — ruta inexistente
+curl http://localhost:3000/api/ruta-que-no-existe
+# → consola muestra [warning] Ruta no encontrada
 ```
 
 ---
@@ -124,23 +147,46 @@ curl -X POST "http://localhost:3000/api/mocks/seed/users?count=0"
 | POST | /api/mocks/seed/products?count=N | Solo productos |
 | DELETE | /api/mocks/clear | Limpia todos los datos |
 
+---
+
+## Manejo de errores — Formato uniforme
+
+```json
+{
+  "status": "error",
+  "code": "ERROR_CODE",
+  "message": "Descripción legible del error",
+  "details": null
+}
+```
+
+---
+
 ## Estructura del proyecto
 
 ```
 src/
-├── config/env.config.js        ← valida variables de entorno
-├── constants/index.js          ← USER_ROLES, ORDER_STATUS, etc.
+├── config/
+│   ├── env.config.js       ← valida variables de entorno
+│   └── logger.js           ← configuración centralizada de Winston
+├── constants/index.js      ← USER_ROLES, ORDER_STATUS, etc.
 ├── errors/
-│   ├── error.dictionary.js     ← diccionario centralizado de errores
-│   └── app.error.js            ← clase AppError + factory Errors
+│   ├── error.dictionary.js ← diccionario de errores del dominio
+│   └── app.error.js        ← clase AppError + factory Errors
 ├── middlewares/
-│   └── error.handler.js        ← middleware global de errores
-├── controllers/                ← req/res + next(err)
-├── services/                   ← lógica de negocio + throw Errors.*
-├── repositories/               ← acceso a MongoDB
-├── models/                     ← schemas de Mongoose
-├── routes/                     ← paths → controllers
-├── utils/mock.generator.js     ← generación de datos
-├── app.js                      ← Express + errorHandler al final
-└── server.js                   ← arranque
+│   └── error.handler.js    ← middleware global (usa logger)
+├── controllers/
+│   └── logger.controller.js ← endpoint de prueba del logger
+├── routes/
+│   └── logs.routes.js      ← GET /api/logs/test
+├── services/               ← lógica de negocio con logging en puntos clave
+├── repositories/           ← acceso a MongoDB
+├── models/                 ← schemas de Mongoose
+├── utils/mock.generator.js
+├── app.js                  ← Express + logging de requests + errorHandler
+└── server.js               ← arranque con logs de inicio y conexión
+logs/
+├── .gitkeep                ← mantiene la carpeta en Git
+├── error-*.log             ← generado por la app (ignorado por Git)
+└── combined-*.log          ← generado por la app (ignorado por Git)
 ```

@@ -3,7 +3,7 @@ import Product from '../models/product.model.js';
 import Order from '../models/order.model.js';
 import Delivery from '../models/delivery.model.js';
 import { generateUser, generateDriver, generateProduct } from '../utils/mock.generator.js';
-import { USER_ROLES, DELIVERY_STATUS } from '../constants/index.js';
+import { USER_ROLES, DELIVERY_STATUS, ORDER_STATUS } from '../constants/index.js';
 
 class MockRepository {
 
@@ -62,7 +62,7 @@ class MockRepository {
       orders.map((o, i) =>
         Order.findByIdAndUpdate(o._id, {
           delivery: deliveries[i]._id,
-          status: 'assigned'
+          status: ORDER_STATUS.ASSIGNED
         })
       )
     );

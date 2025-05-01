@@ -1,29 +1,5 @@
-import userService from '../services/user.service.js';
-
-export const getAll = async (req, res, next) => {
-  try {
-    const users = await userService.getAll();
-    res.json({ status: 'success', payload: users });
-  } catch (err) { next(err); }
-};
-
-export const getById = async (req, res, next) => {
-  try {
-    const user = await userService.getById(req.params.uid);
-    res.json({ status: 'success', payload: user });
-  } catch (err) { next(err); }
-};
-
-export const create = async (req, res, next) => {
-  try {
-    const user = await userService.create(req.body);
-    res.status(201).json({ status: 'success', payload: user });
-  } catch (err) { next(err); }
-};
-
-export const remove = async (req, res, next) => {
-  try {
-    await userService.delete(req.params.uid);
-    res.json({ status: 'success', message: 'Usuario eliminado' });
-  } catch (err) { next(err); }
-};
+import { userService } from '../services/user.service.js';
+export const getAll  = async (req, res, next) => { try { res.json({ status: 'success', payload: await userService.getAll() }); } catch (e) { next(e); } };
+export const getById = async (req, res, next) => { try { res.json({ status: 'success', payload: await userService.getById(req.params.uid) }); } catch (e) { next(e); } };
+export const create  = async (req, res, next) => { try { res.status(201).json({ status: 'success', payload: await userService.create(req.body) }); } catch (e) { next(e); } };
+export const remove  = async (req, res, next) => { try { await userService.delete(req.params.uid); res.json({ status: 'success', message: 'Usuario eliminado' }); } catch (e) { next(e); } };

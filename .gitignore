@@ -1,7 +1,4 @@
 node_modules/
 .env
-*.log
-
-# Logs generados por la aplicación
 logs/*.log
 logs/*.gz

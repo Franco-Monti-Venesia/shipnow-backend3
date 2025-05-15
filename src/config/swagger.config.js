@@ -181,12 +181,9 @@ Servidor corriendo en \`http://localhost:3000\`
     }
   },
   apis: [
-    './src/docs/*.js',
-    './src/docs/**/*.js',
-    './src/routes/*.js',
-    './src/routes/**/*.js'
+    path.join(__dirname, '../routes/*.js'),
+    path.join(__dirname, '../docs/*.js')
   ]
 };
 
 export const swaggerSpec = swaggerJSDoc(options);
-

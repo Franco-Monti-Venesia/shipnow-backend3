@@ -40,5 +40,12 @@ export const Errors = {
   mockInvalidCount:            (v) => new AppError('MOCK_INVALID_COUNT', { received: v }),
   mockCountTooHigh:            (m) => new AppError('MOCK_COUNT_TOO_HIGH', { max: m }),
   mockNegativeValue:           (v) => new AppError('MOCK_NEGATIVE_VALUE', { received: v }),
-  mockDbInsertFailed:          (d) => new AppError('MOCK_DB_INSERT_FAILED', { detail: d })
+  mockDbInsertFailed:          (d) => new AppError('MOCK_DB_INSERT_FAILED', { detail: d }),
+  // Upload
+  fileRequired:                ()  => new AppError('FILE_REQUIRED'),
+  fileTypeInvalid:             (t) => new AppError('FILE_TYPE_INVALID', { received: t }),
+  fileTooLarge:                ()  => new AppError('FILE_TOO_LARGE'),
+  fileFieldInvalid:            ()  => new AppError('FILE_FIELD_INVALID'),
+  fileSaveError:               (d) => new AppError('FILE_SAVE_ERROR', { detail: d }),
+  documentTypeInvalid:         (t) => new AppError('DOCUMENT_TYPE_INVALID', { received: t }),
 };

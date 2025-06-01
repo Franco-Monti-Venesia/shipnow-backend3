@@ -1,6 +1,6 @@
 # ShipNow API
 
-API REST de logística desarrollada progresivamente a lo largo del curso Backend III de CoderHouse.
+API REST de logística desarrollada progresivamente en el curso Backend III de CoderHouse.
 
 ## Contenido del proyecto
 
@@ -12,14 +12,15 @@ API REST de logística desarrollada progresivamente a lo largo del curso Backend
 | Módulo 4 | Logging con Winston y persistencia en archivos |
 | Módulo 5 | Documentación interactiva con Swagger/OpenAPI |
 | Módulo 6 | Testing funcional con Mocha, Chai y Supertest |
+| Módulo 7 | Carga de archivos con Multer (documentos y comprobantes) |
 
 ## Stack
 
-- Node.js + Express
-- MongoDB + Mongoose
-- Winston (logging)
-- Swagger/OpenAPI (documentación)
-- Mocha + Chai + Supertest (testing)
+- Node.js + Express · MongoDB + Mongoose
+- Multer (carga de archivos) · Winston (logging)
+- Swagger/OpenAPI (documentación) · Mocha + Chai + Supertest (testing)
+
+---
 
 ## Instalación y ejecución local
 
@@ -27,40 +28,81 @@ API REST de logística desarrollada progresivamente a lo largo del curso Backend
 git clone https://github.com/Franco-Monti-Venesia/shipnow-backend3-mod2.git
 cd shipnow-backend3-mod2
 
-# o si usás el nombre del repo actualizado:
-# git clone https://github.com/Franco-Monti-Venesia/shipnow-api.git
-# cd shipnow-api
+# Instalar todas las dependencias (incluye devDependencies necesarias para testing)
 npm install
+
 cp .env.example .env
-# Editar .env con tu MONGODB_URI
+# Editar .env con tu MONGODB_URI real
 npm run dev
 ```
 
 El servidor corre en `http://localhost:3000`.
 Swagger UI disponible en `http://localhost:3000/api/docs`.
 
+## Variables de entorno
+
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `MONGODB_URI` | ✅ Sí | URI de MongoDB. La app no arranca sin esta variable. |
+| `PORT` | No | Puerto (default: 3000) |
+| `NODE_ENV` | No | Entorno (default: development) |
+
+---
+
+## Carga de archivos (Módulo 7)
+
+### Endpoints
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | /api/users/:uid/documents | Sube un documento asociado a un usuario |
+| POST | /api/orders/:oid/voucher | Sube un comprobante asociado a un pedido |
+
+### Configuración de Multer
+
+- **Tipos permitidos:** jpg, jpeg, png, pdf
+- **Tamaño máximo:** 5 MB
+- **Carpetas de destino:** `uploads/documents/`, `uploads/vouchers/`
+- **Nombres de archivo:** `timestamp-nombreOriginal` (controlado, sin caracteres especiales)
+
+### Ejemplo con curl
+
+```bash
+# Subir documento a un usuario
+curl -X POST http://localhost:3000/api/users/UID/documents \
+  -F "document=@/ruta/al/archivo.jpg" \
+  -F "docType=dni"
+
+# Subir comprobante a un pedido
+curl -X POST http://localhost:3000/api/orders/OID/voucher \
+  -F "voucher=@/ruta/al/comprobante.pdf"
+```
+
+### Tipos de documento válidos
+
+`dni` · `licencia` · `contrato` · `otro`
+
 ---
 
 ## Testing
 
-### Herramientas utilizadas
+### Herramientas
 
 | Herramienta | Rol |
 |---|---|
-| **Mocha** | Runner — organiza y ejecuta las suites de tests |
-| **Chai** | Librería de assertions — valida estructura y valores de las respuestas |
-| **Supertest** | Cliente HTTP — realiza requests a la app Express sin levantar un puerto real |
+| **Mocha** | Runner — organiza y ejecuta las suites |
+| **Chai** | Assertions — valida estructura y valores |
+| **Supertest** | Cliente HTTP — requests sin levantar puerto |
 
-### Cómo ejecutar los tests
+### Ejecutar los tests
 
 ```bash
-# Ejecutar toda la suite
 npm test
 ```
 
 ### Variables de entorno para testing
 
-Crear un archivo `.env.test` en la raíz del proyecto:
+Crear `.env.test` en la raíz:
 
 ```env
 PORT=3001
@@ -68,92 +110,44 @@ MONGODB_URI=mongodb://localhost:27017/shipnow_test
 NODE_ENV=test
 ```
 
-> Los tests usan una base de datos **separada** (`shipnow_test`) para no interferir con los datos de desarrollo. El archivo `.env.test` está en el `.gitignore` y no se sube al repositorio.
-
-### Base de datos de testing
-
-Se requiere MongoDB corriendo localmente (o URI de Atlas en `.env.test`). La suite limpia automáticamente las colecciones antes de cada grupo de tests con `beforeEach`, garantizando que cada test sea **independiente y repetible**.
-
 ### Módulos cubiertos
 
-| Módulo | Archivo de tests | Casos cubiertos |
+| Módulo | Archivo | Casos cubiertos |
 |---|---|---|
-| **Users** | `test/users.test.js` | GET lista, POST crear, GET por ID, DELETE, errores 400/403/404/409 |
-| **Orders** | `test/orders.test.js` | GET lista, POST crear, GET por ID, PATCH status, errores 400/403/404/409 |
-| **Mocks** | `test/mocks-logger-swagger.test.js` | Preview sin DB, seed completo, seed usuarios, clear, errores de count |
-| **Logger** | `test/mocks-logger-swagger.test.js` | GET /api/logs/test con los 6 niveles |
-| **Swagger** | `test/mocks-logger-swagger.test.js` | UI HTML, spec JSON con tags y schemas |
-| **404** | `test/mocks-logger-swagger.test.js` | Ruta inexistente con formato de error estándar |
-
-### Estrategia de testing
-
-- **Datos controlados**: cada test crea los datos que necesita dentro del propio test (no depende de datos precargados).
-- **Limpieza automática**: `beforeEach` limpia todas las colecciones antes de cada test.
-- **Aislamiento**: los tests no dependen del orden de ejecución ni del estado previo de la DB.
-- **Validación completa**: cada test verifica status HTTP + estructura del body + propiedades importantes (no solo "que responde").
-- **Coherencia con Swagger**: todos los comportamientos documentados en Swagger tienen su test correspondiente (404, 409, 400, etc.).
-
-### Ejemplo de output esperado
-
-```
-👤 Users — /api/users
-  GET /api/users
-    ✓ debe devolver status 200 y un array vacío cuando no hay usuarios
-    ✓ debe devolver los usuarios existentes
-  POST /api/users
-    ✓ debe crear un usuario válido y devolver 201
-    ✓ debe devolver 400 si faltan campos obligatorios
-    ✓ debe devolver 409 si el email ya existe
-    ✓ debe devolver 403 si se intenta crear usuario con rol admin
-  ...
-
-📦 Orders — /api/orders
-  POST /api/orders
-    ✓ debe crear un pedido válido y devolver 201
-    ✓ debe devolver 403 si el customer es un repartidor
-    ✓ debe devolver 409 si el pedido ya fue entregado
-  ...
-
-🧪 Mocks — /api/mocks
-  GET /api/mocks
-    ✓ debe devolver 400 si count es un texto inválido
-    ✓ los datos simulados no deben guardarse en DB
-  ...
-
-26 passing
-```
+| Users | `test/users.test.js` | GET, POST, GET:id, DELETE + errores 400/403/404/409 |
+| Orders | `test/orders.test.js` | GET, POST, GET:id, PATCH status + errores |
+| Mocks | `test/mocks-logger-swagger.test.js` | Preview, seed, clear + errores de count |
+| Logger | `test/mocks-logger-swagger.test.js` | GET /api/logs/test con 6 niveles |
+| Swagger | `test/mocks-logger-swagger.test.js` | UI HTML y spec JSON |
+| Uploads | `test/upload.test.js` | Documento usuario, comprobante pedido + errores |
 
 ---
 
-## Acceso a Swagger
+## Swagger
 
 ```
 http://localhost:3000/api/docs        ← UI interactiva
 http://localhost:3000/api/docs.json   ← Spec OpenAPI en JSON
 ```
 
-## Formato de respuesta de error
-
-```json
-{
-  "status": "error",
-  "code":   "USER_NOT_FOUND",
-  "message":"El usuario no fue encontrado.",
-  "details": null
-}
-```
-
-## Sistema de Logging (Winston)
+## Logging (Winston)
 
 | Nivel | Uso |
 |---|---|
-| `debug` | Detalle interno (solo en development) |
+| `debug` | Detalle interno (solo development) |
 | `http` | Cada request entrante |
-| `info` | Eventos normales del sistema |
+| `info` | Eventos normales (upload, pedido creado, etc.) |
 | `warning` | Errores controlados de negocio |
-| `error` | Errores inesperados (se guardan en archivo) |
+| `error` | Errores inesperados — guardados en archivo |
 | `fatal` | Fallas críticas de arranque |
 
-Archivos en `logs/` (ignorados por Git):
-- `error-YYYY-MM-DD.log`
-- `combined-YYYY-MM-DD.log`
+## Formato de error (uniforme en toda la API)
+
+```json
+{
+  "status":  "error",
+  "code":    "FILE_TYPE_INVALID",
+  "message": "El tipo de archivo no está permitido.",
+  "details": { "received": "text/plain" }
+}
+```

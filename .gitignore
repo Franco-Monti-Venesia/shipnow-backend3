@@ -3,3 +3,11 @@ node_modules/
 .env.test
 logs/*.log
 logs/*.gz
+
+# Archivos subidos por usuarios
+uploads/documents/*
+uploads/licenses/*
+uploads/vouchers/*
+!uploads/documents/.gitkeep
+!uploads/licenses/.gitkeep
+!uploads/vouchers/.gitkeep

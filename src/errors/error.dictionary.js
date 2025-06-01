@@ -26,5 +26,13 @@ export const ERROR_DICTIONARY = Object.freeze({
   MOCK_INVALID_COUNT:               { code: 'MOCK_INVALID_COUNT',               message: 'El parámetro count debe ser un número entero positivo.',              status: 400 },
   MOCK_COUNT_TOO_HIGH:              { code: 'MOCK_COUNT_TOO_HIGH',              message: 'El parámetro count supera el límite permitido.',                      status: 400 },
   MOCK_NEGATIVE_VALUE:              { code: 'MOCK_NEGATIVE_VALUE',              message: 'Los valores de cantidad no pueden ser negativos o cero.',             status: 400 },
-  MOCK_DB_INSERT_FAILED:            { code: 'MOCK_DB_INSERT_FAILED',            message: 'Error al insertar los datos de prueba en MongoDB.',                   status: 500 }
+  MOCK_DB_INSERT_FAILED:            { code: 'MOCK_DB_INSERT_FAILED',            message: 'Error al insertar los datos de prueba en MongoDB.',                   status: 500 },
+
+  // ── Upload / Archivos ────────────────────────────────────────────────────
+  FILE_REQUIRED:                    { code: 'FILE_REQUIRED',                    message: 'El archivo es requerido.',                                            status: 400 },
+  FILE_TYPE_INVALID:                { code: 'FILE_TYPE_INVALID',                message: 'El tipo de archivo no está permitido. Se aceptan: jpg, jpeg, png, pdf.', status: 400 },
+  FILE_TOO_LARGE:                   { code: 'FILE_TOO_LARGE',                   message: 'El archivo supera el tamaño máximo permitido de 5 MB.',               status: 400 },
+  FILE_FIELD_INVALID:               { code: 'FILE_FIELD_INVALID',               message: 'El campo del archivo no coincide con lo esperado.',                   status: 400 },
+  FILE_SAVE_ERROR:                  { code: 'FILE_SAVE_ERROR',                  message: 'Error al guardar el archivo en el servidor.',                         status: 500 },
+  DOCUMENT_TYPE_INVALID:            { code: 'DOCUMENT_TYPE_INVALID',            message: 'El tipo de documento no es válido.',                                  status: 400 },
 });

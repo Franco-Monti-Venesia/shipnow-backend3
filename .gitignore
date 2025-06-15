@@ -1,8 +1,15 @@
 node_modules/
 .env
 .env.test
-logs/*.log
-logs/*.gz
+
+# Logs
+logs/
+*.log
+*.gz
+
+# Coverage
+coverage/
+.nyc_output/
 
 # Archivos subidos por usuarios
 uploads/documents/*

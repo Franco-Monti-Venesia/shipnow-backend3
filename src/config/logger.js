@@ -2,6 +2,7 @@ import winston from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
 import { fileURLToPath } from 'url';
 import path from 'path';
+import config from './env.config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LOGS_DIR  = path.join(__dirname, '../../logs');
@@ -22,26 +23,26 @@ const fmt = winston.format.combine(
   })
 );
 
-const isDev = (process.env.NODE_ENV || 'development') === 'development';
+const transports = [
+  new winston.transports.Console({
+    level: config.logLevel,
+    format: winston.format.combine(winston.format.colorize({ all: true }), fmt)
+  }),
+  new DailyRotateFile({
+    level: 'error', dirname: LOGS_DIR,
+    filename: 'error-%DATE%.log', datePattern: 'YYYY-MM-DD',
+    maxFiles: '14d', maxSize: '10m', zippedArchive: true, format: fmt
+  }),
+  new DailyRotateFile({
+    level: 'info', dirname: LOGS_DIR,
+    filename: 'combined-%DATE%.log', datePattern: 'YYYY-MM-DD',
+    maxFiles: '7d', maxSize: '20m', zippedArchive: true, format: fmt
+  })
+];
 
 const logger = winston.createLogger({
   levels: CUSTOM_LEVELS.levels,
-  transports: [
-    new winston.transports.Console({
-      level: isDev ? 'debug' : 'info',
-      format: winston.format.combine(winston.format.colorize({ all: true }), fmt)
-    }),
-    new DailyRotateFile({
-      level: 'error', dirname: LOGS_DIR,
-      filename: 'error-%DATE%.log', datePattern: 'YYYY-MM-DD',
-      maxFiles: '14d', maxSize: '10m', zippedArchive: true, format: fmt
-    }),
-    new DailyRotateFile({
-      level: 'info', dirname: LOGS_DIR,
-      filename: 'combined-%DATE%.log', datePattern: 'YYYY-MM-DD',
-      maxFiles: '7d', maxSize: '20m', zippedArchive: true, format: fmt
-    })
-  ]
+  transports
 });
 
 export default logger;

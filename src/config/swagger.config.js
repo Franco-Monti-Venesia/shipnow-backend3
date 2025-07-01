@@ -9,7 +9,7 @@ const options = {
     openapi: '3.0.0',
     info: {
       title: 'ShipNow API',
-      version: '4.0.0',
+      version: '9.0.0',
       description: `
 ## ShipNow — API REST de logística
 
@@ -19,11 +19,18 @@ API desarrollada con Node.js y Express que gestiona usuarios, pedidos, entregas 
 - Arquitectura por capas: Controller → Service → Repository
 - Manejo centralizado de errores con diccionario y AppError
 - Sistema de mocking para datos de prueba
-- Logging profesional con Winston
-- Documentación interactiva con Swagger/OpenAPI
+- Logging profesional con Winston (DailyRotateFile)
+- Paginación y filtros en endpoints de listas
+- Carga de archivos con Multer (documentos de usuarios, comprobantes de pedidos)
+- Health check disponible en \`/api/health\`
+- Dockerización con multi-stage build y docker-compose
 
 ### Entorno local
 Servidor corriendo en \`http://localhost:3000\`
+
+### Endpoints internos
+Los endpoints \`/api/mocks\` y \`/api/logs\` solo están disponibles en entornos **development** y **test**.
+En producción quedan deshabilitados automáticamente.
       `.trim(),
       contact: {
         name:  'Franco Monti Venesia',
@@ -31,15 +38,18 @@ Servidor corriendo en \`http://localhost:3000\`
       }
     },
     servers: [
-      { url: 'http://localhost:3000', description: 'Servidor local de desarrollo' }
+      { url: 'http://localhost:3000', description: 'Servidor local de desarrollo' },
+      { url: 'http://localhost:3000', description: 'Docker Compose (mismo puerto)' }
     ],
     tags: [
+      { name: 'Health',    description: 'Estado y disponibilidad de la API' },
       { name: 'Users',     description: 'Gestión de usuarios y repartidores' },
       { name: 'Orders',    description: 'Gestión de pedidos' },
       { name: 'Deliveries',description: 'Gestión de entregas' },
       { name: 'Products',  description: 'Gestión de productos' },
-      { name: 'Mocks',     description: 'Generación y carga de datos de prueba' },
-      { name: 'Logger',    description: 'Herramienta interna de validación del sistema de logs' }
+      { name: 'Uploads',   description: 'Carga de documentos y comprobantes' },
+      { name: 'Mocks',     description: 'Generación y carga de datos de prueba (solo dev/test)' },
+      { name: 'Logger',    description: 'Herramienta interna de validación del sistema de logs (solo dev/test)' }
     ],
     components: {
       schemas: {
@@ -124,7 +134,7 @@ Servidor corriendo en \`http://localhost:3000\`
           type: 'object',
           required: ['order','driver'],
           properties: {
-            order:    { type: 'string', example: '64a2f1b2c3d4e5f6a7b8c9d1', description: 'ID del pedido (debe tener status "created")' },
+            order:    { type: 'string', example: '64a2f1b2c3d4e5f6a7b8c9d1', description: 'ID del pedido' },
             driver:   { type: 'string', example: '64a2f1b2c3d4e5f6a7b8c9d3', description: 'ID del usuario con role "driver"' },
             priority: { type: 'string', enum: ['low','normal','high'], example: 'normal' }
           }
@@ -143,6 +153,22 @@ Servidor corriendo en \`http://localhost:3000\`
           }
         },
 
+        HealthResponse: {
+          type: 'object',
+          properties: {
+            status:    { type: 'string', enum: ['ok','degraded'], example: 'ok' },
+            env:       { type: 'string', enum: ['development','test','production'], example: 'development' },
+            uptime:    { type: 'string', example: '42s' },
+            timestamp: { type: 'string', format: 'date-time', example: '2025-01-15T10:30:00.000Z' },
+            services:  {
+              type: 'object',
+              properties: {
+                database: { type: 'string', enum: ['connected','disconnected','connecting','disconnecting','unknown'], example: 'connected' }
+              }
+            }
+          }
+        },
+
         // ── Respuestas comunes ────────────────────────────────────────────
         SuccessResponse: {
           type: 'object',
@@ -155,8 +181,14 @@ Servidor corriendo en \`http://localhost:3000\`
         SuccessListResponse: {
           type: 'object',
           properties: {
-            status:  { type: 'string', example: 'success' },
-            payload: { type: 'array', items: { type: 'object' } }
+            status:     { type: 'string', example: 'success' },
+            docs:       { type: 'array', items: { type: 'object' } },
+            total:      { type: 'integer', example: 87 },
+            page:       { type: 'integer', example: 1 },
+            limit:      { type: 'integer', example: 20 },
+            totalPages: { type: 'integer', example: 5 },
+            hasNextPage:{ type: 'boolean', example: true },
+            hasPrevPage:{ type: 'boolean', example: false }
           }
         },
 

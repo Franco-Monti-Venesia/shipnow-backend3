@@ -1,24 +1,49 @@
-# ShipNow API — Módulo 8: Performance, Escalabilidad y Docker
+# ShipNow API
 
-API REST para gestión de envíos construida con Node.js, Express y MongoDB.
-Proyecto acumulativo del curso **Backend III — CoderHouse**.
+API REST de logística desarrollada con **Node.js**, **Express** y **MongoDB** como proyecto final del curso **Backend III — Testing y Escalabilidad** de CoderHouse.
+
+La API gestiona usuarios, pedidos, entregas y productos de una plataforma de envíos, integrando todos los conceptos del curso: arquitectura por capas, manejo de errores, logging, documentación, testing funcional, carga de archivos, performance y Docker.
 
 ---
 
-## Índice
+## Tecnologías
 
-1. [Variables de entorno](#variables-de-entorno)
-2. [Correr la API localmente](#correr-la-api-localmente)
-3. [Correr los tests](#correr-los-tests)
-4. [Acceder a Swagger](#acceder-a-swagger)
-5. [Docker — construir la imagen](#docker--construir-la-imagen)
-6. [Docker — ejecutar el contenedor](#docker--ejecutar-el-contenedor)
-7. [Puerto de la API](#puerto-de-la-api)
-8. [Archivos que NO deben subirse al repo](#archivos-que-no-deben-subirse-al-repo)
-9. [Logs y uploads](#logs-y-uploads)
-10. [Endpoints internos (mocks y logs)](#endpoints-internos-mocks-y-logs)
-11. [Health check](#health-check)
-12. [Paginación](#paginación)
+| Capa | Tecnología |
+|---|---|
+| Runtime | Node.js 20 (ESModules) |
+| Framework | Express 4 |
+| Base de datos | MongoDB + Mongoose |
+| Documentación | Swagger / OpenAPI 3.0 |
+| Logging | Winston + DailyRotateFile |
+| Testing | Mocha + Chai + Supertest |
+| Archivos | Multer |
+| Contenedores | Docker + Docker Compose |
+
+---
+
+## Arquitectura
+
+El proyecto respeta la arquitectura por capas. Ninguna ruta accede directamente a la base de datos.
+
+```
+src/
+├── config/         # Configuración (env, logger, swagger, multer)
+├── constants/      # Constantes compartidas (roles, estados, prioridades)
+├── controllers/    # Reciben la request y devuelven la response
+├── services/       # Lógica de negocio
+├── repositories/   # Acceso a MongoDB (Mongoose)
+├── models/         # Esquemas de Mongoose
+├── routes/         # Definición de endpoints
+├── middlewares/    # Error handler, paginación
+├── docs/           # Documentación Swagger por módulo
+├── errors/         # AppError + diccionario de errores del dominio
+└── utils/          # Generador de mocks
+```
+
+**Flujo de una request:**
+```
+Router → Controller → Service → Repository → Model (MongoDB)
+```
 
 ---
 
@@ -30,35 +55,39 @@ Copiá el archivo de ejemplo y completá los valores:
 cp .env.example .env
 ```
 
-| Variable | Requerida | Descripción | Ejemplo |
+| Variable | Requerida | Descripción | Default |
 |---|---|---|---|
-| `PORT` | ✅ | Puerto del servidor | `3000` |
-| `NODE_ENV` | ✅ | Entorno de ejecución | `development` \| `test` \| `production` |
-| `MONGODB_URI` | ✅ | URI de conexión a MongoDB | `mongodb://localhost:27017/shipnow` |
-| `LOG_LEVEL` | ❌ | Nivel de logging de Winston | `debug` \| `info` \| `error` |
-| `JWT_SECRET` | ❌ | Secreto para tokens JWT (módulos futuros) | string aleatorio ≥ 32 chars |
+| `PORT` | ✅ | Puerto del servidor | — |
+| `NODE_ENV` | ✅ | Entorno: `development` \| `test` \| `production` | — |
+| `MONGODB_URI` | ✅ | URI de conexión a MongoDB | — |
+| `LOG_LEVEL` | ❌ | Nivel de log de Winston | `debug` (dev) / `info` (prod) |
+| `JWT_SECRET` | ❌ | Secreto para tokens JWT | — |
 | `DEFAULT_PAGE_SIZE` | ❌ | Resultados por página por defecto | `20` |
 | `MAX_PAGE_SIZE` | ❌ | Límite máximo de resultados por página | `100` |
-| `EXTERNAL_SERVICE_URL` | ❌ | URL de servicios externos integrados | — |
+| `EXTERNAL_SERVICE_URL` | ❌ | URL de servicios externos | — |
 
-> ⚠️ **La app no arranca si `PORT`, `NODE_ENV` o `MONGODB_URI` no están definidas.** Se muestra un error claro en consola y el proceso termina con código 1.
+> ⚠️ La app **no arranca** si `PORT`, `NODE_ENV` o `MONGODB_URI` no están definidas. El proceso termina con un mensaje de error claro.
 
 ---
 
-## Correr la API localmente
+## Instalación y ejecución local
 
 ```bash
-# 1. Instalar dependencias
+# 1. Clonar el repositorio
+git clone https://github.com/Franco-Monti-Venesia/shipnow-final.git
+cd shipnow-final
+
+# 2. Instalar dependencias
 npm install
 
-# 2. Configurar variables de entorno
+# 3. Configurar variables de entorno
 cp .env.example .env
-# Editar .env con tu URI de MongoDB y demás valores
+# Editá .env con tu URI de MongoDB y demás valores
 
-# 3. Iniciar en modo desarrollo
+# 4. Iniciar en modo desarrollo
 npm run dev
 
-# 4. Iniciar en modo producción
+# 5. Iniciar en modo producción
 npm start
 ```
 
@@ -66,86 +95,162 @@ npm start
 
 ## Correr los tests
 
+Los tests usan una base de datos de prueba separada (`shipnow_test`) y la limpian automáticamente entre suites.
+
 ```bash
-# Asegurate de que .env tenga NODE_ENV=test y una MONGODB_URI válida
+# Configurar variables para testing
+cp .env.test.example .env.test
+# Editá .env.test si es necesario (MONGODB_URI apunta a shipnow_test por defecto)
+
+# Correr todos los tests
 npm test
 ```
 
-Los tests usan una base de datos de prueba separada y la limpian automáticamente entre cada suite.
+**Suites incluidas:**
+- `health.test.js` — health check, campos, ausencia de datos sensibles
+- `users.test.js` — CRUD, paginación, errores esperados
+- `orders.test.js` — CRUD, paginación, filtros, cambio de status
+- `upload.test.js` — carga de archivos, validaciones
+- `mocks-logger-swagger.test.js` — mocks, logger, Swagger
 
 ---
 
 ## Acceder a Swagger
 
-Con la API corriendo, abrí en el navegador:
+Con la API corriendo:
 
 ```
 http://localhost:3000/api/docs
 ```
 
-La documentación está disponible en **todos los entornos** (development, test y production).
+Swagger documenta los siguientes módulos:
+- **Health** — `/api/health`
+- **Users** — CRUD de usuarios
+- **Orders** — CRUD de pedidos + cambio de estado
+- **Deliveries** — CRUD de entregas + tracking
+- **Products** — CRUD de productos
+- **Uploads** — Documentos de usuarios y comprobantes de pedidos
+- **Mocks** — Generación de datos de prueba *(solo dev/test)*
+- **Logger** — Validación del sistema de logs *(solo dev/test)*
 
 ---
 
-## Docker — construir la imagen
+## Docker
+
+### Construir la imagen
 
 ```bash
 docker build -t shipnow-api .
 ```
 
-La imagen usa Node 20 Alpine y un **build multi-stage** para mantener la imagen final liviana (sin devDependencies ni archivos de desarrollo).
+La imagen usa **Node 20 Alpine** con build multi-stage: la etapa `builder` instala dependencias y la etapa `runner` contiene solo lo necesario para producción. El proceso corre con un usuario sin privilegios de root.
 
----
-
-## Docker — ejecutar el contenedor
+### Ejecutar solo el contenedor (con MongoDB externo)
 
 ```bash
-# Opción A — Pasar variables con --env-file (recomendado)
 docker run -d \
   --name shipnow \
   -p 3000:3000 \
   --env-file .env \
   shipnow-api
-
-# Opción B — Pasar variables individualmente
-docker run -d \
-  --name shipnow \
-  -p 3000:3000 \
-  -e PORT=3000 \
-  -e NODE_ENV=production \
-  -e MONGODB_URI=mongodb://host.docker.internal:27017/shipnow \
-  -e LOG_LEVEL=info \
-  shipnow-api
 ```
 
-Una vez levantado, verificar que la API responde:
+### Ejecutar con Docker Compose (recomendado)
+
+Levanta la API **y** MongoDB juntos. La API espera a que MongoDB esté saludable antes de iniciar.
+
+```bash
+# Levantar todos los servicios
+docker-compose up --build
+
+# Levantar en segundo plano
+docker-compose up -d --build
+
+# Ver logs
+docker-compose logs -f api
+
+# Detener y eliminar contenedores
+docker-compose down
+
+# Detener y eliminar contenedores + volúmenes (borra datos de MongoDB)
+docker-compose down -v
+```
+
+Variables que podés sobreescribir al usar Compose (con un `.env` en la raíz):
+
+```env
+PORT=3000
+NODE_ENV=production
+LOG_LEVEL=info
+JWT_SECRET=tu_secreto_seguro
+DEFAULT_PAGE_SIZE=20
+MAX_PAGE_SIZE=100
+```
+
+> `MONGODB_URI` se configura automáticamente dentro del Compose apuntando al servicio `mongo`.
+
+Una vez levantado, verificar:
 
 ```bash
 curl http://localhost:3000/api/health
+# → { "status": "ok", "env": "production", ... }
 ```
 
 ---
 
 ## Puerto de la API
 
-La API corre en el puerto definido por la variable `PORT` (default: **3000**).
-
-El Dockerfile expone el puerto `3000`. Si usás otro puerto, ajustá `-p <host>:3000` en el `docker run`.
+La API corre en el puerto definido por `PORT` (default: **3000**).
 
 ---
 
-## Archivos que NO deben subirse al repo
+## Endpoints principales
 
-Los siguientes archivos y carpetas están excluidos vía `.gitignore` y `.dockerignore`:
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/api/health` | Health check |
+| `GET` | `/api/docs` | Swagger UI |
+| `GET` | `/api/users` | Listar usuarios (paginado) |
+| `POST` | `/api/users` | Crear usuario |
+| `GET` | `/api/users/:uid` | Obtener usuario por ID |
+| `DELETE` | `/api/users/:uid` | Eliminar usuario |
+| `POST` | `/api/users/:uid/documents` | Subir documento a usuario |
+| `GET` | `/api/orders` | Listar pedidos (paginado + filtros) |
+| `POST` | `/api/orders` | Crear pedido |
+| `PATCH` | `/api/orders/:oid/status` | Actualizar estado del pedido |
+| `GET` | `/api/deliveries` | Listar entregas (paginado + filtros) |
+| `POST` | `/api/deliveries` | Crear entrega |
+| `PATCH` | `/api/deliveries/:did/status` | Actualizar estado de entrega |
+| `GET` | `/api/mocks` | Preview de datos simulados *(dev/test)* |
+| `POST` | `/api/mocks` | Insertar datos simulados *(dev/test)* |
 
-| Archivo / Carpeta | Razón |
-|---|---|
-| `.env` | Contiene credenciales y valores sensibles |
-| `node_modules/` | Dependencias reinstalables con `npm install` |
-| `logs/` | Generados en runtime por Winston |
-| `uploads/` | Archivos subidos por usuarios en runtime |
-| `coverage/` | Reportes de cobertura generados por los tests |
-| `.nyc_output/` | Datos internos de nyc/c8 |
+La documentación completa de cada endpoint, con ejemplos de request/response, está en Swagger (`/api/docs`).
+
+---
+
+## Paginación
+
+Los endpoints de listas soportan paginación:
+
+```
+GET /api/orders?page=1&limit=10&status=created
+GET /api/users?page=2&limit=20
+GET /api/deliveries?page=1&limit=5&status=pending
+```
+
+Respuesta:
+```json
+{
+  "status": "success",
+  "docs": [...],
+  "total": 87,
+  "page": 1,
+  "limit": 10,
+  "totalPages": 9,
+  "hasNextPage": true,
+  "hasPrevPage": false
+}
+```
 
 ---
 
@@ -153,95 +258,49 @@ Los siguientes archivos y carpetas están excluidos vía `.gitignore` y `.docker
 
 ### Logs
 
-Winston genera dos tipos de archivos de log en `logs/`:
+Winston genera archivos en `logs/` con rotación diaria:
 
-- `error-YYYY-MM-DD.log` — solo errores, rotación diaria, retención 14 días
-- `combined-YYYY-MM-DD.log` — todos los niveles, rotación diaria, retención 7 días
+| Archivo | Contenido | Retención |
+|---|---|---|
+| `error-YYYY-MM-DD.log` | Solo errores | 14 días |
+| `combined-YYYY-MM-DD.log` | Todos los niveles | 7 días |
 
-Los archivos de log **no deben subirse al repositorio** ni copiarse dentro de la imagen Docker. En el contenedor, los logs se escriben dentro de `/app/logs/` (carpeta creada automáticamente con permisos del usuario `shipnow`).
-
-Para persistir logs entre reinicios del contenedor, montá un volumen:
-
-```bash
-docker run -d \
-  -v $(pwd)/logs:/app/logs \
-  --env-file .env \
-  -p 3000:3000 \
-  shipnow-api
-```
+Los archivos de log **no se suben al repositorio** y no se copian dentro de la imagen Docker. Al usar Docker Compose, se montan con un volumen (`./logs:/app/logs`) para persistir entre reinicios.
 
 ### Uploads
 
-Los archivos subidos (documentos, licencias, vouchers) se guardan en `uploads/`. Esta carpeta **no debe subirse al repositorio** y no debe usarse como almacenamiento permanente en producción. Para producción, integrar un servicio externo (S3, Cloudinary, etc.).
+Los archivos subidos se guardan en `uploads/` con subdirectorios por tipo:
+- `uploads/documents/` — documentos de usuarios
+- `uploads/licenses/` — licencias
+- `uploads/vouchers/` — comprobantes de pedidos/entregas
+
+La carpeta `uploads/` **no se sube al repositorio** (excepto los `.gitkeep` que mantienen la estructura). En producción, se recomienda reemplazar por un servicio externo (S3, Cloudinary, etc.).
 
 ---
 
-## Endpoints internos (mocks y logs)
+## Archivos que NO se suben al repositorio
 
-| Endpoint | Disponible en |
+| Archivo / Carpeta | Razón |
 |---|---|
-| `GET /api/mocks/*` | `development` y `test` únicamente |
-| `GET /api/logs` | `development` y `test` únicamente |
-| `GET /api/docs` (Swagger) | Todos los entornos |
-| `GET /api/health` | Todos los entornos |
-
-**Criterio:** Los endpoints de mocks y logs son herramientas de desarrollo/testing. No tienen utilidad legítima en producción y representan un riesgo innecesario de exposición de datos internos. Se deshabilitan automáticamente cuando `NODE_ENV=production`.
-
----
-
-## Health check
-
-```http
-GET /api/health
-```
-
-Respuesta exitosa (200):
-
-```json
-{
-  "status": "ok",
-  "env": "development",
-  "uptime": "42s",
-  "timestamp": "2025-01-15T10:30:00.000Z",
-  "services": {
-    "database": "connected"
-  }
-}
-```
-
-Si la base de datos no está disponible, devuelve `503` con `"status": "degraded"`.
-
-> El endpoint **no expone** URIs de conexión, secrets, passwords ni paths internos del sistema.
+| `.env` / `.env.test` | Credenciales sensibles |
+| `node_modules/` | Reinstalable con `npm install` |
+| `logs/` | Generados en runtime |
+| `uploads/documents/*` | Archivos de usuarios (runtime) |
+| `uploads/licenses/*` | Archivos de usuarios (runtime) |
+| `uploads/vouchers/*` | Archivos de usuarios (runtime) |
+| `coverage/` | Reportes de cobertura |
+| `.nyc_output/` | Datos internos de cobertura |
 
 ---
 
-## Paginación
+## Endpoints internos
 
-Los endpoints que devuelven listas (`/api/users`, `/api/orders`, `/api/deliveries`) soportan paginación mediante query params:
+| Endpoint | Entornos disponibles |
+|---|---|
+| `GET /api/health` | Todos |
+| `GET /api/docs` | Todos |
+| `GET /api/mocks` | `development`, `test` |
+| `POST /api/mocks` | `development`, `test` |
+| `GET /api/logs` | `development`, `test` |
 
-| Param | Default | Máximo | Descripción |
-|---|---|---|---|
-| `page` | `1` | — | Página actual |
-| `limit` | `20` | `100` | Resultados por página |
-
-Además, `/api/orders` y `/api/deliveries` soportan filtros:
-
-```
-GET /api/orders?page=1&limit=10&status=created&customer=<id>
-GET /api/deliveries?page=2&limit=5&status=pending
-```
-
-Respuesta de ejemplo:
-
-```json
-{
-  "status": "success",
-  "docs": [...],
-  "total": 87,
-  "page": 2,
-  "limit": 10,
-  "totalPages": 9,
-  "hasNextPage": true,
-  "hasPrevPage": true
-}
-```
+En `NODE_ENV=production`, los endpoints de mocks y logs se deshabilitan automáticamente al iniciar el servidor.

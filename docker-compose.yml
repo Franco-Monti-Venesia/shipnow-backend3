@@ -1,0 +1,55 @@
+# ══════════════════════════════════════════════════════════════
+# ShipNow API — Docker Compose
+# Levanta la API junto con MongoDB en un entorno controlado.
+# Uso: docker-compose up --build
+# ══════════════════════════════════════════════════════════════
+
+version: '3.9'
+
+services:
+
+  # ── MongoDB ─────────────────────────────────────────────────
+  mongo:
+    image: mongo:7-jammy
+    container_name: shipnow-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: shipnow
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping').ok", '--quiet']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── ShipNow API ──────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shipnow-api
+    restart: unless-stopped
+    ports:
+      - '${PORT:-3000}:3000'
+    environment:
+      PORT: 3000
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: mongodb://mongo:27017/shipnow
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DEFAULT_PAGE_SIZE: ${DEFAULT_PAGE_SIZE:-20}
+      MAX_PAGE_SIZE: ${MAX_PAGE_SIZE:-100}
+      JWT_SECRET: ${JWT_SECRET:-cambia_esto_en_produccion}
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
+    driver: local

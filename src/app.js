@@ -16,6 +16,7 @@ import healthRouter     from './routes/health.routes.js';
 
 import { errorHandler } from './middlewares/error.handler.js';
 
+import './docs/health.docs.js';
 import './docs/users.docs.js';
 import './docs/orders.docs.js';
 import './docs/deliveries.docs.js';
@@ -28,7 +29,7 @@ app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// HTTP request logging (solo en no-producción para no saturar logs)
+// HTTP request logging (solo en no-producción)
 app.use((req, res, next) => {
   if (!config.isProduction) logger.http(`${req.method} ${req.path}`);
   next();
@@ -37,7 +38,7 @@ app.use((req, res, next) => {
 // ── Health check (siempre disponible, sin auth) ──────────────────────────────
 app.use('/api/health', healthRouter);
 
-// ── Swagger (disponible en todos los entornos; criterio documentado en README) ──
+// ── Swagger (todos los entornos; criterio documentado en README) ──────────────
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
   customCss: '.swagger-ui .topbar { background-color: #0f0f0f; }',
   customSiteTitle: 'ShipNow API Docs'
@@ -52,8 +53,8 @@ app.use('/api/products',    productsRouter);
 app.use('/api',             uploadRouter);
 
 // ── Endpoints internos: mocks y logs solo fuera de producción ────────────────
-// Criterio: son herramientas de desarrollo/testing. En producción no tienen
-// utilidad legítima y representan un riesgo innecesario de exposición.
+// Criterio: herramientas de desarrollo/testing. En producción son un riesgo
+// innecesario de exposición de datos internos → se deshabilitan automáticamente.
 if (!config.isProduction) {
   app.use('/api/mocks', mocksRouter);
   app.use('/api/logs',  logsRouter);
